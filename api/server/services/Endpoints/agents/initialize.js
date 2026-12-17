@@ -16,6 +16,7 @@ const {
   projectsAccessFor,
   requestProjectReader,
   initializeAgent,
+  createTurnUsage,
   primeInvokedSkillsForProfiles,
   createWorkspaceAttachmentPrimer,
   createGeneratedFileQueue,
@@ -310,6 +311,14 @@ const initializeClientWithProvider = async ({
    *  during that resumed turn: only a fresh turn records usage. */
   const resolveLinkedInstructions = getLinkedInstructionsResolver();
   const recordLinkedPromptUsage = !isResume;
+  const turnUsage = createTurnUsage({
+    enabled: appConfig?.interfaceConfig?.usageStats,
+    retentionDays: appConfig?.interfaceConfig?.usageStatsRetentionDays,
+    user: req.user,
+    isResume,
+    secret: process.env.CREDS_KEY,
+    write: db.recordItemUsage,
+  });
   const deferredToolsAvailable = enabledCapabilities.has(AgentCapabilities.deferred_tools);
   const programmaticToolsAvailable = enabledCapabilities.has(AgentCapabilities.programmatic_tools);
   const statefulSessionsAvailable = enabledCapabilities.has(
@@ -484,6 +493,7 @@ const initializeClientWithProvider = async ({
 
   const invokedSkillIdentities = new Map();
   const toolExecuteOptions = {
+    turnUsage,
     scheduledMCPExecution: scheduleExecution(getMCPRequestContext(req)),
     runContext,
     // Keep foreground cancellation owned by this request even when the agents
@@ -836,6 +846,7 @@ const initializeClientWithProvider = async ({
   });
   /** The app's database methods for every agent this run initializes. */
   const agentDeps = {
+    turnUsage,
     getProjectFiles: db.getProjectFiles,
     getFiles: db.getFiles,
     getUserKey: db.getUserKey,
@@ -971,6 +982,7 @@ const initializeClientWithProvider = async ({
         getConvoFiles: db.getConvoFiles,
         getConvoExcludedFiles: db.getConvoExcludedFiles,
         getAccessibleMcpServerNames,
+        turnUsage,
         recordFilesUsage: db.recordFilesUsage,
         getUserKeyValues: db.getUserKeyValues,
         getUserCodeFiles: db.getUserCodeFiles,
@@ -1044,6 +1056,7 @@ const initializeClientWithProvider = async ({
     fileSearchAvailable,
     resolveLinkedInstructions,
     recordLinkedPromptUsage,
+    turnUsage,
     backgroundToolsAvailable,
     toolIntentsAvailable,
     statefulSessionsAvailable,

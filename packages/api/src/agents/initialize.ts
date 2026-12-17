@@ -78,6 +78,7 @@ import type { CodeContextEntry } from '~/files/code/priming';
 import type { MCPToolAlias } from '~/tools/classification';
 import type { CodeExecutionContext } from './execution';
 import type { AgentExecutionContext } from './runtime';
+import type { TurnUsage } from '~/insights/record';
 import type { MCPSignIn } from '~/mcp/signin';
 import {
   injectSkillCatalog,
@@ -1171,6 +1172,7 @@ export interface InitializeAgentParams {
  * getConvoFiles not yet in data-schemas but included here for consistency
  */
 export interface InitializeAgentDbMethods extends EndpointDbMethods {
+  turnUsage?: TurnUsage;
   /**
    * Names of every MCP server the user can reach (operator config + user DB).
    * Consulted by the legacy-key heal ONLY when a configured name needs
@@ -3388,6 +3390,16 @@ export async function initializeAgent(
     typeof params.resolveLinkedInstructions?.recordUse === 'function'
   ) {
     params.resolveLinkedInstructions.recordUse(instructionsPromptFacts);
+    db?.turnUsage?.prompt(instructionsPromptFacts.groupId);
+  }
+
+  if (db?.turnUsage && params.recordLinkedPromptUsage !== false) {
+    for (const prime of manualSkillPrimes ?? []) {
+      db.turnUsage.skill(prime._id.toString());
+    }
+    for (const prime of alwaysApplySkillPrimes ?? []) {
+      db.turnUsage.skill(prime._id.toString());
+    }
   }
 
   return initializedAgent;
