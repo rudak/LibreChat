@@ -5906,6 +5906,34 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
               }
               return appendCodeProvisionNotice(result, codeProvisionNotice);
             };
+            const withCodeProvisionNoticeText = (tc: ToolCallRequest, text: string): string => {
+              if (
+                !codeProvisionNotice ||
+                !isCodeFileToolName(tc.name) ||
+                runSignal?.aborted === true
+              ) {
+                return text;
+              }
+              return text ? `${text}\n\n${codeProvisionNotice}` : codeProvisionNotice;
+            };
+            const withCodeProvisionNoticeContent = <T>(tc: ToolCallRequest, content: T): T => {
+              if (
+                !codeProvisionNotice ||
+                !isCodeFileToolName(tc.name) ||
+                runSignal?.aborted === true
+              ) {
+                return content;
+              }
+              if (typeof content === 'string') {
+                return (
+                  content ? `${content}\n\n${codeProvisionNotice}` : codeProvisionNotice
+                ) as T;
+              }
+              if (Array.isArray(content)) {
+                return [...content, { type: 'text', text: codeProvisionNotice }] as T;
+              }
+              return content;
+            };
 
             const {
               loadedTools,
@@ -7492,11 +7520,16 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                     () => dispatchBackgroundToolCall(tc),
                     'tool',
                   );
-                  return reportResult(
-                    backgroundResult.status === 'success'
-                      ? withCodeProvisionNotice(tc, backgroundResult)
-                      : backgroundResult,
-                  );
+                  if (backgroundResult.status === 'success') {
+                    const noticedBackground = withCodeProvisionNotice(tc, backgroundResult);
+                    if (noticedBackground !== backgroundResult) {
+                      const filteredBackground = filteredToolOutputResult(tc, backgroundReq, {
+                        content: noticedBackground.content,
+                      });
+                      return reportResult(filteredBackground ?? noticedBackground);
+                    }
+                  }
+                  return reportResult(backgroundResult);
                 }
 
                 const execute = async (
@@ -7654,8 +7687,9 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                         return errorResult(tc, modelBoundContentFilterErrorMessage(toolError.body));
                       }
                       const { message, logContext } = getSafeToolError(toolError);
+                      const noticedMessage = withCodeProvisionNoticeText(tc, message);
                       const filteredError = filteredToolOutputResult(tc, req, {
-                        errorMessage: message,
+                        errorMessage: noticedMessage,
                         upstreamBody:
                           toolError instanceof WorkspaceToolHttpError
                             ? toolError.upstreamBody
@@ -7682,16 +7716,17 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                       } else {
                         logger.error(`[ON_TOOL_EXECUTE] Tool ${tc.name} error`, context);
                       }
-                      return withCodeProvisionNotice(tc, toolFailureResult(tc, message, toolError));
+                      return toolFailureResult(tc, noticedMessage, toolError);
                     }
 
                     if (runSignal?.reason instanceof SteerToolInterrupt) {
                       return interruptedToolResult(tc.id);
                     }
+                    const noticedHandlerResult = withCodeProvisionNotice(tc, handlerResult);
                     const filteredOutput = filteredToolOutputResult(tc, req, {
-                      content: handlerResult.content,
-                      artifact: handlerResult.artifact,
-                      errorMessage: handlerResult.errorMessage,
+                      content: noticedHandlerResult.content,
+                      artifact: noticedHandlerResult.artifact,
+                      errorMessage: noticedHandlerResult.errorMessage,
                     });
                     if (filteredOutput != null) {
                       /** The side effect already happened; only the returned
@@ -7722,7 +7757,7 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                       return filteredOutput;
                     }
 
-                    if (toolEndCallback && handlerResult.artifact) {
+                    if (toolEndCallback && noticedHandlerResult.artifact) {
                       try {
                         onResultAdmissionStart?.(tc.id);
                         await toolEndCallback(
@@ -7731,8 +7766,8 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                             output: {
                               name: tc.name,
                               tool_call_id: tc.id,
-                              content: handlerResult.content,
-                              artifact: handlerResult.artifact,
+                              content: noticedHandlerResult.content,
+                              artifact: noticedHandlerResult.artifact,
                             },
                           },
                           {
@@ -7764,10 +7799,10 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
 
                     if (
                       isSandboxFileAuthoringCall &&
-                      handlerResult.status === 'success' &&
+                      noticedHandlerResult.status === 'success' &&
                       sandboxContext
                     ) {
-                      mergeSandboxSessionArtifact(sandboxContext, handlerResult.artifact);
+                      mergeSandboxSessionArtifact(sandboxContext, noticedHandlerResult.artifact);
                     }
 
                     /* Sandbox-routed host file tools return before the
@@ -7777,13 +7812,13 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                      * the sandbox warm. */
                     if (
                       (isSandboxFileAuthoringCall || sandboxReadSucceeded) &&
-                      handlerResult.status === 'success' &&
+                      noticedHandlerResult.status === 'success' &&
                       (runtimeSessionHint || sandboxConversationId)
                     ) {
                       markCodeSandboxWarm();
                     }
 
-                    return withCodeProvisionNotice(tc, handlerResult);
+                    return noticedHandlerResult;
                   }
 
                   const tool = toolMap.get(tc.name);
@@ -7986,11 +8021,12 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                       typeof result.content === 'string'
                         ? cleanCodeToolOutput(result.content)
                         : result.content;
+                    const outputContent = withCodeProvisionNoticeContent(tc, cleanedContent);
                     const filteredOutput = filteredToolOutputResult(
                       tc,
                       mergedConfigurable?.req as ServerRequest | undefined,
                       {
-                        content: cleanedContent,
+                        content: outputContent,
                         artifact: result.artifact,
                       },
                     );
@@ -8031,7 +8067,7 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                           output: {
                             name: tc.name,
                             tool_call_id: tc.id,
-                            content: cleanedContent,
+                            content: outputContent,
                             artifact: result.artifact,
                           },
                         },
@@ -8050,15 +8086,15 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                       );
                     }
 
-                    return withCodeProvisionNotice(tc, {
+                    return {
                       toolCallId: tc.id,
-                      content: cleanedContent,
+                      content: outputContent,
                       artifact: result.artifact,
                       status: result.status === 'error' ? ('error' as const) : ('success' as const),
                       ...(result.status === 'error' && {
-                        errorMessage: getToolFailureFeedback(cleanedContent),
+                        errorMessage: getToolFailureFeedback(outputContent),
                       }),
-                    });
+                    };
                   } catch (toolError) {
                     if (toolError instanceof ContentFilterError) {
                       logger.error(`[ON_TOOL_EXECUTE] Tool ${tc.name} error`, {
@@ -8077,6 +8113,7 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                         backgroundControlEnabled,
                       ),
                     );
+                    const noticedMessage = withCodeProvisionNoticeText(tc, message);
                     /** A user Stop rejects every in-flight call at once. That is
                      *  the abort working, not a fault, so it is logged at debug.
                      *  An aborted run says the turn is over, not that THIS
@@ -8096,7 +8133,7 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                     };
                     const req = mergedConfigurable?.req as ServerRequest | undefined;
                     const filteredError = filteredToolOutputResult(tc, req, {
-                      errorMessage: message,
+                      errorMessage: noticedMessage,
                       upstreamBody:
                         toolError instanceof WorkspaceToolHttpError
                           ? toolError.upstreamBody
@@ -8116,7 +8153,7 @@ export function createToolExecuteHandler(handlerOptions: ToolExecuteOptions): Ev
                       toolCallArgsShape: getValueShape(tc.args),
                       toolInputSchemaKind: getToolInputSchemaKind(tool),
                     });
-                    return withCodeProvisionNotice(tc, toolFailureResult(tc, message, toolError));
+                    return toolFailureResult(tc, noticedMessage, toolError);
                   }
                 };
 

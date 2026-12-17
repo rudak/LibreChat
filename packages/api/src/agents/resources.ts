@@ -25,12 +25,12 @@ import {
   selectCodeFileGenerations,
   planCodeSnapshotMounts,
 } from '~/files/code/destinations';
+import { getCodeApiTooLargeCacheOptions, isCodeApiFileTooLarge } from '~/utils/code';
 import { getCodeEnvScope, isCodeRefInScope } from '~/files/code/scope';
 import { isEditableImageFile } from '~/tools/toolkits/imageContext';
 import { getSnapshotReceipt } from '~/files/code/receipt';
 import { allowsFileResource } from '~/files/consumers';
 import { getSafeErrorMetadata } from '~/utils/errors';
-import { isCodeApiFileTooLarge } from '~/utils/code';
 import { TOOL_RESOURCE_KEYS } from './orphans';
 
 /** Removes runtime-only file records before persisted Agent resources enter tool initialization. */
@@ -652,6 +652,7 @@ const computeProvisionState = async ({
   const vectorDBFiles: TFile[] = [];
   const displacedCodeFileIds = new Set<string>();
   const uploadRegistry = req?.app?.locals?.codeApiUploadRegistry;
+  const tooLargeCacheOptions = getCodeApiTooLargeCacheOptions(req);
 
   for (const file of provisionable) {
     if (!file?.file_id) {
@@ -711,7 +712,9 @@ const computeProvisionState = async ({
         getSnapshotReceipt(file, activeCodeRouteKey) != null &&
         hasCodeRefForRoute(file, activeCodeRouteKey, codeScope);
       const queueForCodeEnv = (candidate: TFile): void => {
-        if (isCodeApiFileTooLarge(uploadRegistry, activeCodeRouteKey, candidate)) {
+        if (
+          isCodeApiFileTooLarge(uploadRegistry, activeCodeRouteKey, candidate, tooLargeCacheOptions)
+        ) {
           tooLargeCodeFiles.push(candidate);
           return;
         }
