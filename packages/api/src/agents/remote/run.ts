@@ -68,6 +68,7 @@ export function createRemoteToolOptions(
   const { primaryConfig, agentToolContexts, getToolContext, getRoutedToolContext } = setup;
   const background = services.appConfig?.endpoints?.[EModelEndpoint.agents]?.backgroundTasks;
   return {
+    turnUsage: setup.turnUsage,
     runSignal: execution.signal,
     foregroundRunId: runId,
     ordinaryToolCancellation: background?.ordinaryToolCancellation === true,

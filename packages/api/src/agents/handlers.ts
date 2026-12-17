@@ -68,6 +68,7 @@ import type { CodeExecutionContext } from './execution';
 import type { TextContentFragment } from '~/protection';
 import type { AuthoredSkillBinding } from './authored';
 import type { RunFileSession } from './files/session';
+import type { TurnUsage } from '~/insights/record';
 import type { ServerRequest } from '~/types';
 import type { TextEdit } from './edits';
 import {
@@ -306,6 +307,7 @@ export function createOwnedToolEndHandler(
 }
 
 export interface ToolExecuteOptions {
+  turnUsage?: TurnUsage;
   /** Host observer, called only after authoring has bound an authorized identity. */
   onSkillAuthored?: (binding: Pick<AuthoredSkillBinding, 'name' | 'id' | 'primed'>) => void;
   /** Host-captured authority ceiling, never runnable/model metadata. */
@@ -5477,6 +5479,7 @@ async function handleSkillToolCall(
     { agentId },
   );
   options.skillCalls?.set(tc.id, { stepId: tc.stepId, skillId });
+  options.turnUsage?.skill(skillId);
 
   return {
     toolCallId: tc.id,
