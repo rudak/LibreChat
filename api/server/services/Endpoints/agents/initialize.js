@@ -566,6 +566,8 @@ const initializeClientWithProvider = async ({
         upstreamTokenProvider,
         upstreamTokenProviderResolver,
         tool_resources: ctx.tool_resources,
+        provisionContext: ctx,
+        provisionContexts: agentToolContexts,
         actionsEnabled: ctx.actionsEnabled,
         accessibleMcpServerNames: ctx.accessibleMcpServerNames,
         jobCreatedAt,

@@ -895,6 +895,8 @@ const executeOpenAIChatCompletion = async (envelope, { req, res }) => {
             requestScopedConnections: ctx.requestScopedConnections,
             userMCPAuthMap: ctx.userMCPAuthMap,
             tool_resources: ctx.tool_resources,
+            provisionContext: ctx,
+            provisionContexts: agentToolContexts,
             actionsEnabled: ctx.actionsEnabled,
             accessibleMcpServerNames: ctx.accessibleMcpServerNames,
           });
