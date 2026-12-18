@@ -3317,7 +3317,9 @@ export async function createRun({
       'streamUsage',
     );
     const observer =
-      !summarizeOnly && messages?.length ? agentUsage?.callback(agent.id, isSubagent) : undefined;
+      !registration && !summarizeOnly && messages?.length
+        ? agentUsage?.callback(agent.id, isSubagent)
+        : undefined;
     const llmConfig = withModelCallbacks(
       Object.assign(
         {
@@ -4287,6 +4289,7 @@ export async function createRun({
         registration,
         config: runConfig,
         loadModule: loadSdkRuntime,
+        onStart: !summarizeOnly && messages?.length ? agentUsage?.sdk : undefined,
         modelHost: sdkModelHost,
         files: sdkFiles,
         resumeState: sdkResumeState,
