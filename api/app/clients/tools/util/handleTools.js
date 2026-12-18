@@ -40,6 +40,7 @@ const {
   resolveAgentCodeExecution,
   resolveMCPClientCapabilityProfile,
   setMissingCodeFilesContext,
+  createTurnUsage,
   readChatTurnState,
 } = require('@librechat/api');
 const {
@@ -91,6 +92,7 @@ const {
   deleteMemory,
   getRoleByName,
   getFormattedMemories,
+  recordItemUsage,
   getListAgentsByAccess,
 } = require('~/models');
 const { checkPermission, findAccessibleResources } = require('~/server/services/PermissionService');
@@ -707,6 +709,13 @@ const loadTools = async ({
         user: safeUser,
         userMCPAuthMap,
         mcpApps: admittedMCPAppsPolicy,
+        turnUsage: createTurnUsage({
+          enabled: options.req?.config?.interfaceConfig?.usageStats,
+          retentionDays: options.req?.config?.interfaceConfig?.usageStatsRetentionDays,
+          user: options.req?.user,
+          write: recordItemUsage,
+          secret: process.env.CREDS_KEY,
+        }),
         configServers,
         requestBody: options.requestBody ?? options.req?.body,
         requestScopedConnections,
