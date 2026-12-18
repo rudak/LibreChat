@@ -508,6 +508,7 @@ export async function runRemoteResponse(
 
       const setup = await helpers.setUpRemoteAgentRun(
         {
+          isResume: turn.hooks.resume != null,
           agent,
           runtime,
           envelope,
