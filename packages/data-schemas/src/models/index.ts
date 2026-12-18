@@ -27,6 +27,7 @@ import { createSkillSyncCredentialModel } from './skillSyncCredential';
 import { createOpenIDRefreshFlightModel } from './openidRefreshFlight';
 import { createAgentTriggerUserPurgeModel } from './triggerUserPurge';
 import { createRefreshTokenBridgeModel } from './refreshTokenBridge';
+import { createUsageModel, createUsageCoverageModel } from './usage';
 import { createAgentTriggerDeliveryModel } from './triggerDelivery';
 import { createAgentEventSubscriptionModel } from './subscription';
 import { createToolApprovalGrantModel } from './toolApprovalGrant';
@@ -75,7 +76,6 @@ import { createPresetModel } from './preset';
 import { createPromptModel } from './prompt';
 import { createMemoryModel } from './memory';
 import { createConfigModel } from './config';
-import { createUsageModel } from './usage';
 import { createTokenModel } from './token';
 import { createAgentModel } from './agent';
 import { createSkillModel } from './skill';
@@ -169,6 +169,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   ScheduleRun: ReturnType<typeof createScheduleRunModel>;
   RefreshTokenBridge: ReturnType<typeof createRefreshTokenBridgeModel>;
   OpenIDRefreshFlight: ReturnType<typeof createOpenIDRefreshFlightModel>;
+  UsageCoverage: ReturnType<typeof createUsageCoverageModel>;
   ItemUsage: ReturnType<typeof createUsageModel>;
   RunBudget: ReturnType<typeof createRunBudgetModel>;
   ResourceLock: ReturnType<typeof createResourceLockModel>;
@@ -254,6 +255,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     RefreshTokenBridge: createRefreshTokenBridgeModel(mongoose),
     OpenIDRefreshFlight: createOpenIDRefreshFlightModel(mongoose),
     ItemUsage: createUsageModel(mongoose),
+    UsageCoverage: createUsageCoverageModel(mongoose),
     RunBudget: createRunBudgetModel(mongoose),
     ResourceLock: createResourceLockModel(mongoose),
   };
