@@ -1,6 +1,8 @@
 import { logger } from '@librechat/data-schemas';
 import type { TFileConfig } from 'librechat-data-provider';
+import type { TurnUsage, UsageWriter } from '~/insights/record';
 import { resolveMCPImageInputMimeTypes } from './imageInput';
+import { createTurnUsage } from '~/insights/record';
 import { isMCPInitializationError } from './errors';
 
 interface MCPToolRequest<Config> {
@@ -11,6 +13,7 @@ interface MCPToolRequest<Config> {
 }
 
 interface MCPToolParameters<Config> {
+  turnUsage?: TurnUsage;
   index: number;
   serverName: string;
   config: Config;
@@ -26,6 +29,12 @@ interface MCPToolLoadOptions<Tool, Catalog, Config, Context extends MCPLoadConte
   userId: string;
   requestedTools: Record<string, MCPToolRequest<Config>[]>;
   context: Context;
+  usage?: {
+    settings?: { usageStats?: boolean; usageStatsRetentionDays?: number };
+    user?: { id?: string; tenantId?: string };
+    write?: UsageWriter;
+    secret?: string;
+  };
   fileConfig?: TFileConfig;
   endpoint?: string;
   availableTools?: Record<string, Catalog>;
@@ -53,6 +62,7 @@ interface MCPToolLoadOptions<Tool, Catalog, Config, Context extends MCPLoadConte
 export async function loadMCPTools<Tool, Catalog, Config, Context extends MCPLoadContext>({
   userId,
   requestedTools,
+  usage,
   context,
   fileConfig,
   endpoint,
@@ -62,6 +72,15 @@ export async function loadMCPTools<Tool, Catalog, Config, Context extends MCPLoa
   createTool,
 }: MCPToolLoadOptions<Tool, Catalog, Config, Context>): Promise<Tool[]> {
   const { signal } = context;
+  const turnUsage = usage?.settings?.usageStats
+    ? createTurnUsage({
+        enabled: true,
+        retentionDays: usage.settings.usageStatsRetentionDays,
+        user: usage.user,
+        write: usage.write,
+        secret: usage.secret,
+      })
+    : undefined;
   const imageInputMimeTypes =
     fileConfig !== undefined
       ? resolveMCPImageInputMimeTypes({ config: { fileConfig } }, endpoint, context.provider)
@@ -87,6 +106,7 @@ export async function loadMCPTools<Tool, Catalog, Config, Context extends MCPLoa
       try {
         const params = {
           ...context,
+          ...(turnUsage && { turnUsage }),
           ...(imageInputMimeTypes !== undefined ? { imageInputMimeTypes } : {}),
           index,
           serverName: config.serverName,
