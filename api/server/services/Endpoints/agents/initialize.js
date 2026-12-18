@@ -16,7 +16,7 @@ const {
   projectsAccessFor,
   requestProjectReader,
   initializeAgent,
-  createTurnUsage,
+  withTurnUsage,
   primeInvokedSkillsForProfiles,
   createWorkspaceAttachmentPrimer,
   createGeneratedFileQueue,
@@ -245,6 +245,7 @@ const initializeClientWithProvider = async ({
   upstreamTokenProvider,
   upstreamTokenProviderResolver,
   isResume,
+  turnUsage,
   admitAgent,
 }) => {
   if (!endpointOption) {
@@ -311,14 +312,6 @@ const initializeClientWithProvider = async ({
    *  during that resumed turn: only a fresh turn records usage. */
   const resolveLinkedInstructions = getLinkedInstructionsResolver();
   const recordLinkedPromptUsage = !isResume;
-  const turnUsage = createTurnUsage({
-    enabled: appConfig?.interfaceConfig?.usageStats,
-    retentionDays: appConfig?.interfaceConfig?.usageStatsRetentionDays,
-    user: req.user,
-    isResume,
-    secret: process.env.CREDS_KEY,
-    write: db.recordItemUsage,
-  });
   const deferredToolsAvailable = enabledCapabilities.has(AgentCapabilities.deferred_tools);
   const programmaticToolsAvailable = enabledCapabilities.has(AgentCapabilities.programmatic_tools);
   const statefulSessionsAvailable = enabledCapabilities.has(
@@ -1440,6 +1433,10 @@ const initializeClientWithProvider = async ({
  * @param {import('@librechat/api').ScheduledMCPBearerHost} [dependencies.scheduledBearerHost]
  */
 function createInitializeClient(dependencies = {}) {
+  const initialize = withTurnUsage(initializeClientWithProvider, {
+    secret: process.env.CREDS_KEY,
+    write: db.recordItemUsage,
+  });
   return async (params) => {
     const upstreamTokenProviderResolver = createScheduleUpstreamTokenProviderResolver(
       params.req,
@@ -1487,7 +1484,7 @@ function createInitializeClient(dependencies = {}) {
             registerSettlement: (input) =>
               require('~/server/services/Schedules').registerMCPSettlement(input),
           },
-          () => initializeClientWithProvider({ ...params, upstreamTokenProviderResolver }),
+          () => initialize({ ...params, upstreamTokenProviderResolver }),
         ),
     );
   };
