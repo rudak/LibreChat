@@ -1942,6 +1942,7 @@ const initializeClientWithProvider = async ({
               : {}),
           },
           {
+            agentUsage: turnUsage?.agents,
             completionWakeups: completionWakeupsEnabled,
             requestScopedConnections: getMCPRequestContext(req),
             scheduleMCPIdentity: scheduleExecution(getMCPRequestContext(req))?.identity,
