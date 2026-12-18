@@ -268,7 +268,7 @@ export async function createRemoteRun(
     execution,
     conversationId,
     requestBody,
-    setup: { primaryConfig, runAgents, userMCPAuthMap },
+    setup: { primaryConfig, runAgents, userMCPAuthMap, turnUsage },
     messages,
     indexTokenCountMap,
     initialSummary,
@@ -308,6 +308,7 @@ export async function createRemoteRun(
   const run = await helpers.createRun({
     messages,
     ...options,
+    agentUsage: turnUsage?.agents,
     tokenCounter,
     sdkModelHost: services.sdkModelHost,
     sdkFiles,
@@ -382,6 +383,7 @@ export async function createRemoteRun(
       }
       throw error;
     } finally {
+      turnUsage?.agents.finish(outcome !== 'completed');
       execution.track(settleUsage(outcome, collectedUsage, estimable ? estimate : undefined));
     }
   };

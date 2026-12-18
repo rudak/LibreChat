@@ -2131,6 +2131,7 @@ const initializeClientWithProvider = async ({
   });
 
   const client = new AgentClient({
+    agentUsage: turnUsage?.agents,
     req,
     res,
     sender,

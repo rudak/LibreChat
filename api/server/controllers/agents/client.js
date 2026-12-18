@@ -254,7 +254,7 @@ const {
   excludeAssistantPrefix,
   settleAssistantPrefix,
   assistantFailureNotice,
-  processAssistantStream,
+  processAgentStream,
   isTriggered,
   readEventBinding,
   readChatTurnState,
@@ -4968,6 +4968,7 @@ class AgentClient extends BaseClient {
           activityPhase?.handlers(offsetHandlers) ??
           (activityLabel ? createAssistantPhaseStampingHandlers(offsetHandlers) : offsetHandlers);
         const createRunPromise = createRun({
+          agentUsage: this.options.agentUsage,
           sessionSpend,
           sdkModelHost: this.options.req?.app?.locals?.sdkModelHost,
           sdkFiles: this.options.sdkFiles,
@@ -5132,11 +5133,17 @@ class AgentClient extends BaseClient {
             this.eventActorContinuation === 'warm',
             () => run.graphRunnable.getState(config),
           );
-          await processAssistantStream(run, { messages: invocationMessages }, config, {
-            callbacks: {
-              [Callback.TOOL_ERROR]: logToolError,
+          await processAgentStream(
+            this.options.agentUsage,
+            run,
+            { messages: invocationMessages },
+            config,
+            {
+              callbacks: {
+                [Callback.TOOL_ERROR]: logToolError,
+              },
             },
-          });
+          );
         } finally {
           reasoningLabel?.complete();
         }
