@@ -641,6 +641,7 @@ function createMCPTools(params) {
 }
 
 async function createMCPToolsImpl({
+  turnUsage,
   agentId,
   agentTools,
   res,
@@ -738,6 +739,7 @@ async function createMCPToolsImpl({
   );
   for (const tool of result.tools) {
     const toolInstance = await createMCPTool({
+      turnUsage,
       agentId,
       agentTools,
       res,
